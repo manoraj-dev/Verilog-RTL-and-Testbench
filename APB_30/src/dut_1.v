@@ -1,5 +1,7 @@
 `timescale 1ns/1ns
-
+`include "../src/master.v"
+`include "../src/slave1.v"
+`include "../src/slave2.v"
 
 module apb_protocol(
 input PCLK,

@@ -1,14 +1,32 @@
+
+# Read standard cell library
 read_liberty -lib /opt/OpenROAD-flow-scripts/flow/platforms/ihp-sg13g2/lib/sg13g2_stdcell_typ_1p20V_25C.lib
+
+# Read RTL design
 read_verilog ../src/dut_1.v
-synth
-opt
-techmap
-opt
+
+# Select top module
+hierarchy -check -top apb_protocol
+
+# Synthesis
+synth -top apb_protocol
+
+# Map flip-flops
 dfflibmap -liberty /opt/OpenROAD-flow-scripts/flow/platforms/ihp-sg13g2/lib/sg13g2_stdcell_typ_1p20V_25C.lib
-opt
-hilomap -singleton -hicell sg13g2_tiehi L_HI -locell sg13g2_tielo L_LO
+
+# Technology mapping
 abc -liberty /opt/OpenROAD-flow-scripts/flow/platforms/ihp-sg13g2/lib/sg13g2_stdcell_typ_1p20V_25C.lib
+
+# Optimization
 opt
 clean
-write_verilog -v -noattr gates.v
-show 
+
+# Display statistics
+stat -liberty /opt/OpenROAD-flow-scripts/flow/platforms/ihp-sg13g2/lib/sg13g2_stdcell_typ_1p20V_25C.lib
+
+# Generate synthesized Verilog
+write_verilog -noattr gates.v
+
+# Generate top-module schematic
+show apb_protocol
+

@@ -1,3 +1,4 @@
+`timescale 1ns/1ns
 
 `include "../src/dut_1.v"
 

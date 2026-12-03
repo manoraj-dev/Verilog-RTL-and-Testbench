@@ -1,5 +1,5 @@
 read_liberty -lib /opt/OpenROAD-flow-scripts/flow/platforms/ihp-sg13g2/lib/sg13g2_stdcell_typ_1p20V_25C.lib
-read_verilog ../src/dut_2.v
+read_verilog -sv ../src/dut_2.v
 synth
 opt
 techmap

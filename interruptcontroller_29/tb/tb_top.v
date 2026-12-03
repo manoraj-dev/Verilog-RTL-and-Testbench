@@ -4,193 +4,153 @@
 
 module tb_top;
 
-parameter DATA_WIDTH = 8;
-parameter ADDR_WIDTH = 8;
-parameter NUM_INTR = 16;
-parameter INTR_SERV = 4;
-parameter MAX_DELAY = 30;
-parameter TIME_PERIOD = 2;
+    reg clk;
+    reg rst;
 
-reg pclk_i;
-reg pwrite_i;
-reg penable_i;
-reg intr_serviced_i;
-reg preset_i;
-reg psel_i;
+    reg [3:0] irq;
+    reg [3:0] irq_enable;
+    reg [3:0] irq_mask;
+    reg irq_ack;
 
-reg [DATA_WIDTH-1:0] pwdata_i;
-reg [ADDR_WIDTH-1:0] paddr_i;
-reg [NUM_INTR-1:0] intr_active_i;
+    wire irq_valid;
+    wire [1:0] irq_id;
 
-wire pready_o;
-wire perror_o;
-wire intr_valid_o;
+    integer i;
 
-wire [DATA_WIDTH-1:0] prdata_o;
-wire [INTR_SERV-1:0] intr_to_service_o;
+ interrupt_controller DUT (.clk(clk),.rst(rst),.irq(irq),.irq_enable(irq_enable),.irq_mask(irq_mask),.irq_ack(irq_ack),.irq_valid(irq_valid),.irq_id(irq_id));
 
-reg [INTR_SERV-1:0] random_priority_array [NUM_INTR-1:0];
+    always #5 clk = ~clk;
 
-reg [30*8:1] testname;
+initial 
+begin
 
-integer i;
+    clk = 0;
+    rst = 1'b1;
+    irq = 4'b0000;
+    irq_enable = 4'b0000;
+    irq_mask = 4'b0000;
+    irq_ack = 1'b0;
 
-interrupt_controller #(
-    .DATA_WIDTH(DATA_WIDTH),
-    .ADDR_WIDTH(ADDR_WIDTH),
-    .NUM_INTR(NUM_INTR),
-    .INTR_SERV(INTR_SERV)
-) u0 (.*);
-
-initial begin
-    pclk_i = 0;
-    forever #(TIME_PERIOD/2.0) pclk_i = ~pclk_i;
+    #12;
+    rst = 1'b0;
 end
+    task apply_irq(input [3:0] request);
+    begin
+        @(negedge clk);
+        irq = request;
 
-initial begin
-    $dumpfile("waveform.vcd");
-    $dumpvars(0,tb_top);
-    $value$plusargs("testname=%s", testname);
-
-    pwrite_i = 0;
-    penable_i = 0;
-    intr_serviced_i = 0;
-    psel_i = 0;
-    pwdata_i = 0;
-    paddr_i = 0;
-    intr_active_i = 0;
-
-    for (i = 0; i < NUM_INTR; i = i + 1)
-        random_priority_array[i] = 0;
-
-    preset_i = 1;
-
-    repeat (5) @(posedge pclk_i);
-
-    preset_i = 0;
-
-    randomizer();
-
-    for (i = 0; i < NUM_INTR; i = i + 1) begin
-
-        if (testname == "ascending_priority")
-            write_intc(i, i);
-
-        else if (testname == "descending_priority")
-            write_intc(i, NUM_INTR-1-i);
-
-        else if (testname == "random_priority")
-            write_intc(i, random_priority_array[i]);
-
-        else begin
-            $display("*** Error testname ***");
-            i = NUM_INTR;
-        end
-
+        $display("TIME=%0t IRQ=%b",
+                 $time, irq);
     end
+    endtask
 
-    intr_active_i = $random;
-    #300;
 
-    intr_active_i = $random;
-    #300;
+    task acknowledge_irq;
+    begin
+        @(negedge clk);
+        irq_ack = 1'b1;
 
-    intr_active_i = $random;
-    #300;
+        @(negedge clk);
+        irq_ack = 1'b0;
 
-    $finish;
-
-end
-
-initial begin
-
-    forever begin
-
-        @(posedge pclk_i);
-
-        if (intr_valid_o == 1) begin
-
-            #($urandom_range(1, MAX_DELAY));
-
-            intr_active_i[intr_to_service_o] = 0;
-
-            intr_serviced_i = 1;
-
-            @(posedge pclk_i);
-
-            intr_serviced_i = 0;
-
-        end
-
+        $display("TIME=%0t ACKNOWLEDGED",
+                 $time);
     end
+    endtask
 
-end
 
-task write_intc;
-    input [ADDR_WIDTH-1:0] addr;
-    input [DATA_WIDTH-1:0] data;
+    task display_result;
+    begin
+        #1;
+   $display("TIME=%0t | PENDING=%b | ACTIVE=%b | VALID=%b | ID=%b",$time,DUT.pending,DUT.active_irq,irq_valid, irq_id);
+    end
+    endtask
+
+
+   
+task random_test;
+
+    reg [3:0] random_irq;
 
     begin
 
-        paddr_i = addr;
-        pwdata_i = data;
-        pwrite_i = 1;
-        psel_i = 1;
-        penable_i = 1;
+        random_irq = $random;
 
-        wait (pready_o == 1);
+        @(negedge clk);
 
-        @(posedge pclk_i);
+        irq_enable = 4'b1111;
+        irq_mask   = 4'b0000;
 
-        paddr_i = 0;
-        pwdata_i = 0;
-        pwrite_i = 0;
-        psel_i = 0;
-        penable_i = 0;
+        irq = random_irq;
+
+        $display("\nRANDOM TEST");
+        $display("IRQ=%b ENABLE=%b MASK=%b",irq, irq_enable, irq_mask);
+
+        @(posedge clk);
+        #1;
+
+        display_result();
+
+        acknowledge_irq();
+
+        @(posedge clk);
+        #1;
+
+        display_result();
 
     end
 
 endtask
 
-task randomizer;
+    initial begin
 
-    reg [INTR_SERV-1:0] temp;
-    reg unique_flag;
+        $dumpfile("waveform.vcd");
+        $dumpvars(0, tb_top);
 
-    integer j;
-    integer k;
+        clk = 0;
+	rst = 1'b1;
 
-    begin
+	irq = 4'b0000;
+	irq_enable = 4'b0000;
+	irq_mask = 4'b0000;
+	irq_ack = 1'b0;
 
-        for (j = 0; j < NUM_INTR; ) begin
+	#12;
+	rst = 1'b0;
+        @(negedge clk);
+        irq_enable = 4'b1111;
+        irq_mask = 4'b0000;
 
-            temp = $urandom;
+        $display("\n========== DIRECTED TEST ==========");
 
-            unique_flag = 1;
+        apply_irq(4'b1011);
+        repeat(2) @(posedge clk);
+        display_result();
 
-            for (k = 0; k < j; k = k + 1) begin
+        acknowledge_irq();
+        display_result();
 
-                if (random_priority_array[k] == temp) begin
+        acknowledge_irq();
+        display_result();
 
-                    unique_flag = 0;
-                    k = j;
+        acknowledge_irq();
+        display_result();
 
-                end
 
-            end
+        $display("\n========== RANDOM TESTING ==========");
 
-            if (unique_flag == 1) begin
+        for (i = 0; i < 10; i = i + 1) begin
 
-                random_priority_array[j] = temp;
-                j = j + 1;
-
-            end
+            random_test();
 
         end
 
-    end
+        $display("\n========== SIMULATION COMPLETED ==========");
 
-endtask
+        #20;
+        $finish;
+
+    end
 
 endmodule
 

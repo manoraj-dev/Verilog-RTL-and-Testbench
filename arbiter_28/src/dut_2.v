@@ -1,26 +1,83 @@
 `timescale 1ns/1ns
 
-module rr_arbiter #(
-    parameter N = 4
-) (
-    input  wire  clk,
-    input  wire  rst_n,
-    input  wire [N-1:0] req,
-    output wire [N-1:0] grant
+module rr_arbiter (
+
+    input  logic       clock,
+    input  logic       reset,
+    input  logic [3:0] req,
+    output logic [3:0] grant
 );
-    reg  [N-1:0] ptr;
-    wire [N-1:0] hi_sel  = ~(ptr - 1'b1);
-    wire [N-1:0] hi_req  = req & hi_sel;
 
-    wire [N-1:0] grant_hi = hi_req & (~hi_req + 1'b1);
-    wire [N-1:0] grant_lo = req    & (~req    + 1'b1);
+    logic [1:0] pointer_reg;
+    logic [1:0] next_pointer;
 
-    assign grant = (|hi_req) ? grant_hi : grant_lo;
+    // Priority selection logic
+    always_comb begin
 
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n)
-            ptr <= {{(N-1){1'b0}}, 1'b1};     
-        else if (|grant)
-            ptr <= {grant[N-2:0], grant[N-1]}; 
+        grant = 4'b0000;
+
+        case (pointer_reg)
+
+            2'b00: begin
+                if      (req[0]) grant = 4'b0001;
+                else if (req[1]) grant = 4'b0010;
+                else if (req[2]) grant = 4'b0100;
+                else if (req[3]) grant = 4'b1000;
+            end
+
+            2'b01: begin
+                if      (req[1]) grant = 4'b0010;
+                else if (req[2]) grant = 4'b0100;
+                else if (req[3]) grant = 4'b1000;
+                else if (req[0]) grant = 4'b0001;
+            end
+
+            2'b10: begin
+                if      (req[2]) grant = 4'b0100;
+                else if (req[3]) grant = 4'b1000;
+                else if (req[0]) grant = 4'b0001;
+                else if (req[1]) grant = 4'b0010;
+            end
+
+            2'b11: begin
+                if      (req[3]) grant = 4'b1000;
+                else if (req[0]) grant = 4'b0001;
+                else if (req[1]) grant = 4'b0010;
+                else if (req[2]) grant = 4'b0100;
+            end
+
+            default: grant = 4'b0000;
+
+        endcase
     end
+
+    // Next priority pointer logic
+    always_comb begin
+
+        next_pointer = pointer_reg;
+
+        case (grant)
+
+            4'b0001: next_pointer = 2'b01;
+            4'b0010: next_pointer = 2'b10;
+            4'b0100: next_pointer = 2'b11;
+            4'b1000: next_pointer = 2'b00;
+
+            default: next_pointer = pointer_reg;
+
+        endcase
+    end
+
+    // Pointer register
+    always_ff @(posedge clock) begin
+
+        if (reset)
+            pointer_reg <= 2'b00;
+
+        else
+            pointer_reg <= next_pointer;
+
+    end
+
 endmodule
+

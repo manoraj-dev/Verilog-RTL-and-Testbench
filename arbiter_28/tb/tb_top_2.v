@@ -1,38 +1,79 @@
-`timescale 1ns/1ps
-`include "../src/dut_2.v"
-module tb_top_2;
-    localparam N = 4;
-    reg          clk = 1'b0;
-    reg          rst_n;
-    reg  [N-1:0] req;
-    wire [N-1:0] grant;
+`timescale 1ns/1ns
 
-    rr_arbiter #(.N(N)) dut (
-        .clk   (clk),
-        .rst_n (rst_n),
+`include "../src/dut_2.v"
+
+module tb_top_2;
+   
+    logic clock;
+    logic reset;
+    logic [3:0] req;
+    logic [3:0] grant;
+
+    rr_arbiter DUT (
+        .clock (clock),
+        .reset (reset),
         .req   (req),
         .grant (grant)
     );
 
-    always #5 clk = ~clk;   
-initial
-begin
-$dumpfile("waveform.vcd");
-$dumpvars(0,tb_top_2);
-end
-    integer i;
     initial begin
-        rst_n = 1'b0;
-        req   = 4'b1111;   
-        @(negedge clk);
-        rst_n = 1'b1;
+        clock = 0;
+        forever #5 clock = ~clock;
+    end
 
-        for (i = 0; i < 8; i = i + 1) begin
-            @(negedge clk);
-            $display("cycle %0d : req=%b grant=%b", i, req, grant);
-        end
+    initial begin
 
-        $display("All requesters busy -> grant rotates evenly across owners.");
+        reset = 1;
+        req   = 4'b0000;
+
+        $display("------------------------------------");
+        $display(" ROUND ROBIN ARBITER TESTBENCH");
+        $display("------------------------------------");
+
+        #10;
+        reset = 0;
+
+        req = 4'b0001;
+        #10;
+        $display("TEST 1: req=%b grant=%b", req, grant);
+
+        req = 4'b1111;
+        #10;
+        $display("TEST 2: req=%b grant=%b", req, grant);
+
+        #10;
+        $display("TEST 3: req=%b grant=%b", req, grant);
+
+        #10;
+        $display("TEST 4: req=%b grant=%b", req, grant);
+
+        #10;
+        $display("TEST 5: req=%b grant=%b", req, grant);
+
+        req = 4'b1100;
+        #10;
+        $display("TEST 6: req=%b grant=%b", req, grant);
+
+        req = 4'b0000;
+        #10;
+        $display("TEST 7: req=%b grant=%b", req, grant);
+
+        req = 4'b1111;
+        #10;
+        $display("TEST 8: req=%b grant=%b", req, grant);
+
+        #20;
+
+        $display("------------------------------------");
+        $display(" TESTBENCH COMPLETED");
+        $display("------------------------------------");
+
         $finish;
     end
+
+    initial begin
+        $monitor("Time=%0t | Reset=%b | Req=%b | Grant=%b",$time, reset, req, grant);
+    end
+
 endmodule
+

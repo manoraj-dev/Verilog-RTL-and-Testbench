@@ -1,5 +1,5 @@
-read_verilog -noautowire ../src/dut.v
-hierarchy -check -top  interrupt_controller
+read_verilog -noautowire ../src/dut_1.v
+hierarchy -check -top intr_ctrl
 proc
 opt_clean
 
